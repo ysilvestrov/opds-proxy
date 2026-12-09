@@ -1,14 +1,16 @@
 # OPDS Proxy — OpenSpec
 
-**Proposed amendment 0.8.4 / READ-01 (2026-12-09):** anonymous discovery documents.
+**Approved amendment 0.8.4 / READ-01 (2026-12-09):** anonymous discovery documents.
 0.8.3 search works after a catalogue edit but disappears after an FBReader
 restart (owner report). Access log: after restart the reader makes one
-credential-less root request, gets 401 and never retries; FBReaderJ's quiet
-catalogue info reload then clears the stored search URL. Owner approved, in
+credential-less root request, gets 401 and never retries. Inference from
+FBReaderJ source (not proven for Android 3.8.31): this quiet catalogue info
+reload clears the stored search URL. Owner approved, in
 chat on 2026-12-09, serving `/opds` and `/opds/searchfloor/opensearch.xml`
 without Basic auth; written amendment and plan approved after b2ba3d4 on
-2026-12-09. Local implementation: 181 Node passed, 0 skips; 60 Python passed.
-Review/CI/deployment/phone gates pending.
+2026-12-09. Local implementation: 181 Node passed, 0 skips; 61 Python passed;
+independent review found no route bypass, its findings fixed.
+CI/deployment/phone gates pending.
 Evidence: docs/search-direct-link-acceptance.md.
 
 **Approved amendment 0.8.3 / READ-01 (2026-11-26):** direct Atom search link.
@@ -437,13 +439,13 @@ query, обхід challenge, інше джерело чи нові правил�
   без порожнього `page=` та без додаткового source I/O для discovery.
 
 #### Scenario: Reader that ignores OpenSearch fetch failures still gets search
-- **WHEN** reader читає authenticated root або source root, але не може
-  отримати `opensearch.xml` (наприклад, запит без Basic auth дає 401)
+- **WHEN** reader читає root або source root, але не може отримати
+  `opensearch.xml` (мережна помилка або reader не завантажує description)
 - **THEN** перший `rel="search"` link уже є прямим Atom template з
   `{searchTerms}` і `page=1`, абсолютним від PUBLIC_BASE_URL
 - **AND** підстановка лише `{searchTerms}` веде до authenticated
   `/opds/searchfloor/search` acquisition feed без додаткового discovery I/O;
-  `opensearch.xml` і далі вимагає Basic auth.
+  search вимагає Basic auth (з 0.8.4 `/opds` і `opensearch.xml` публічні).
 
 #### Scenario: Quiet catalogue reload without credentials keeps search
 - **WHEN** reader після перезапуску запитує `/opds` без credentials (або з
@@ -955,7 +957,8 @@ Grant scope SHALL бути одна книга конкретного source т�
 `/opds/{name}/books/{id}` і `/opds/{name}/books/{id}/cover`. Source v1 SHALL
 бути тільки searchfloor; canonical positive numeric id SHALL відповідати
 `[1-9][0-9]{0,19}` (без leading zero).
-Grant SHALL NOT авторизувати root/feed/search/OpenSearch/Download, іншу книгу,
+Grant SHALL NOT авторизувати source root/feed/search/Download (root і OpenSearch
+публічні з 0.8.4 і grant не потребують), іншу книгу,
 інший source, довільний URL чи майбутній resource route автоматично.
 
 Авторизований Basic full-entry response SHALL видавати grant без time expiry.

@@ -141,6 +141,6 @@ it('keeps every other OPDS path private (0.8.4 exception is exact)',async()=>{
   for(const method of ['GET','HEAD']){const r=await app.request(path,{method});expect(r.status,method+' '+path).toBe(401);expect(r.headers.get('www-authenticate')).toContain('Basic');}
  }
  for(const path of ['/opds/searchfloor','/opds/searchfloor/completed','/opds/searchfloor/search?q=x'])expect((await app.request(path+(path.includes('?')?'&':'?')+'sig='+sig)).status).toBe(401);
- for(const method of ['POST','PUT','DELETE'])for(const path of ['/opds','/opds/searchfloor/opensearch.xml'])expect((await app.request(path,{method})).status,method+' '+path).not.toBe(200);
+ for(const method of ['POST','PUT','DELETE'])for(const path of ['/opds','/opds/searchfloor/opensearch.xml'])expect((await app.request(path,{method})).status,method+' '+path).toBe(401);
  expect(page).not.toHaveBeenCalled();expect(book).not.toHaveBeenCalled();expect(download).not.toHaveBeenCalled();
 });

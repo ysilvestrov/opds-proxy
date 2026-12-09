@@ -96,13 +96,25 @@ class ResumeTests(unittest.TestCase):
         for path in ('/opds/searchfloor', '/opds/searchfloor/completed', '/opds/searchfloor/search?q=test', '/opds/searchfloor/books/1/download.fb2.zip'):
             self.assertEqual(anonymous.count(path), 2)
 
-    def test_private_root_challenge_fails_public_discovery_check(self):
+    def test_pre_084_release_with_private_root_still_verifies(self):
         def old_server(url, auth):
             if auth is None and not url.endswith('/health'):
                 return 401, {'www-authenticate': 'Basic realm="OPDS"'}, b'Unauthorized'
             return self.fetch(url, auth)
         error, _ = self.run_checks(fetch=old_server)
-        self.assertIsNotNone(error)
+        self.assertIsNone(error)
+
+    def test_public_discovery_must_be_valid_document_or_basic_challenge(self):
+        for kind in ('html', 'bare401', 'mime'):
+            with self.subTest(kind=kind):
+                def broken(url, auth):
+                    if auth is None and url.endswith('/opds'):
+                        if kind == 'html': return 200, {'content-type': 'application/atom+xml'}, b'<html/>'
+                        if kind == 'bare401': return 401, {}, b''
+                        return 200, {'content-type': 'text/html'}, b'<feed xmlns="http://www.w3.org/2005/Atom"/>'
+                    return self.fetch(url, auth)
+                error, _ = self.run_checks(fetch=broken)
+                self.assertIsNotNone(error)
 
     def test_systemd_credentials_preserve_quotes_escapes_and_comments(self):
         text = """; comment=ignored

@@ -8,7 +8,7 @@
 
 **Tech Stack:** Node24, TypeScript, Hono, Vitest; Python unittest для operator-скриптів; без нових залежностей.
 
-**Spec:** spec.md 0.8.4 OPDS-001 та AUTH-001 (запропоновано, очікує погодження); також OPDS-008, AUTH-003, OPS-001, DEPLOY-001, ACCEPT-001. Evidence: docs/search-direct-link-acceptance.md.
+**Spec:** spec.md 0.8.4 OPDS-001 та AUTH-001 (погоджено власником після b2ba3d4, 2026-12-09); також OPDS-008, AUTH-003, OPS-001, DEPLOY-001, ACCEPT-001. Evidence: docs/search-direct-link-acceptance.md.
 
 ## Global Constraints
 
@@ -58,3 +58,16 @@ revocation probe on `/opds`). `tests/runtime.test.ts` asserted the old anonymous
 `/opds` 401 and was updated to protect `/opds/searchfloor`. GREEN: typecheck
 exit0; `npm test` 34 files, 181 passed, 0 skipped; Python 60 OK; `git diff --check` exit0.
 Deployer probe unchanged (authenticated `/opds`).
+
+## Task 2 review record (2026-12-09)
+
+Independent review of ec176a2..aefd1ce: no route bypass (raw-HTTP probe through
+the Node server; only the two documents and their decoded aliases are public).
+Fixed: `verify-existing-prototype.py` now accepts either the public document or
+a Basic 401 for `/opds`/`opensearch.xml`, so credential rotation and re-runs
+against pre-0.8.4 releases (rollback, pinned historical scripts) keep working;
+tests for an old release and for malformed public responses. Spec: stale
+0.8.3 scenario wording, Approved label, inference marking, AUTH-003 wording.
+Other-method assertions tightened to 401. Follow-up (not in this release):
+deployer readiness probe authenticates against now-public `/opds`, so it no
+longer proves auth; probe `/opds/searchfloor` in the next reviewed deployer update.

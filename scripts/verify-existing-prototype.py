@@ -131,7 +131,7 @@ def verify(config, expected_sha, *, live=False, fetch=request):
     credentials = config['OPDS_USERNAME'] + ':' + config['OPDS_PASSWORD']
     auth = 'Basic ' + base64.b64encode(credentials.encode()).decode()
     local = f'http://127.0.0.1:{port}'
-    def check(origin, path, kind, *, authenticated=True):
+    def check(origin, path, kind, *, authenticated=True, allow_basic=False):
         label = 'local' if origin == local else 'https'
         row = {'origin': label, 'path': path.split('?')[0], 'check': kind}
         try: status, headers, body = fetch(origin + path, auth if authenticated else None)
@@ -147,7 +147,7 @@ def verify(config, expected_sha, *, live=False, fetch=request):
                 data = json.loads(body)
                 valid = status == 200 and mime == 'application/json' and data.get('ready') is True and data.get('sha') == expected_sha
             except (ValueError, AttributeError): pass
-        elif kind == 'basic':
+        elif kind == 'basic' or (allow_basic and status == 401):
             valid = status == 401 and headers.get('www-authenticate', '').lower().startswith('basic ')
         else:
             expected_mime, tag = ('application/opensearchdescription+xml', '{http://a9.com/-/spec/opensearch/1.1/}OpenSearchDescription') if kind == 'opensearch' else ('application/atom+xml', '{http://www.w3.org/2005/Atom}feed')
@@ -163,9 +163,10 @@ def verify(config, expected_sha, *, live=False, fetch=request):
     for origin in (local, base):
         for path in ('/opds/searchfloor', '/opds/searchfloor/completed', '/opds/searchfloor/search?q=test', '/opds/searchfloor/books/1/download.fb2.zip'):
             check(origin, path, 'basic', authenticated=False)
-        # Public discovery documents (OPDS-001/AUTH-001 0.8.4).
-        check(origin, '/opds', 'feed', authenticated=False)
-        check(origin, '/opds/searchfloor/opensearch.xml', 'opensearch', authenticated=False)
+        # Public discovery documents since OPDS-001/AUTH-001 0.8.4; releases before
+        # it answer with a Basic challenge, which stays valid (rollback/rotation).
+        check(origin, '/opds', 'feed', authenticated=False, allow_basic=True)
+        check(origin, '/opds/searchfloor/opensearch.xml', 'opensearch', authenticated=False, allow_basic=True)
         check(origin, '/opds', 'feed')
         check(origin, '/opds/searchfloor', 'feed')
         check(origin, '/opds/searchfloor/opensearch.xml', 'opensearch')
