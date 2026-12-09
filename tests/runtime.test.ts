@@ -56,10 +56,11 @@ it("starts loopback runtime, protects catalog and stops", async () => {
     expect(log).toContain("listening");
     const base = `http://127.0.0.1:${port}`;
     expect((await fetch(base + "/health")).status).toBe(200);
-    expect((await fetch(base + "/opds")).status).toBe(401);
+    expect((await fetch(base + "/opds")).status).toBe(200); // public discovery (0.8.4)
+    expect((await fetch(base + "/opds/searchfloor")).status).toBe(401);
     expect(
       (
-        await fetch(base + "/opds", {
+        await fetch(base + "/opds/searchfloor", {
           headers: {
             authorization:
               "Basic " +

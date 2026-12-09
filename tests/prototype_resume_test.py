@@ -60,7 +60,7 @@ class ResumeTests(unittest.TestCase):
         self.calls.append((url, authorization))
         if url.endswith('/health'):
             return 200, {'content-type': 'application/json'}, json.dumps({'ready': True, 'sha': SHA}).encode()
-        if authorization is None:
+        if authorization is None and not (url.endswith('/opds') or url.endswith('/opds/searchfloor/opensearch.xml')):
             return 401, {'www-authenticate': 'Basic realm="OPDS"'}, b'Unauthorized'
         if url.endswith('opensearch.xml'):
             return 200, {'content-type': 'application/opensearchdescription+xml'}, b'<OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/"/>'
@@ -86,6 +86,35 @@ class ResumeTests(unittest.TestCase):
         self.assertIsNone(error)
         self.assertGreater(len(rows), 5)
         self.assertFalse(any(auth and ('/completed' in u or '/search?' in u) for u, auth in self.calls))
+
+    def test_public_discovery_checked_anonymously_and_private_paths_require_basic(self):
+        error, rows = self.run_checks()
+        self.assertIsNone(error)
+        anonymous = [u.split('opds.example')[-1].split(':8787')[-1] for u, auth in self.calls if auth is None and not u.endswith('/health')]
+        for path in ('/opds', '/opds/searchfloor/opensearch.xml'):
+            self.assertEqual(anonymous.count(path), 2)
+        for path in ('/opds/searchfloor', '/opds/searchfloor/completed', '/opds/searchfloor/search?q=test', '/opds/searchfloor/books/1/download.fb2.zip'):
+            self.assertEqual(anonymous.count(path), 2)
+
+    def test_pre_084_release_with_private_root_still_verifies(self):
+        def old_server(url, auth):
+            if auth is None and not url.endswith('/health'):
+                return 401, {'www-authenticate': 'Basic realm="OPDS"'}, b'Unauthorized'
+            return self.fetch(url, auth)
+        error, _ = self.run_checks(fetch=old_server)
+        self.assertIsNone(error)
+
+    def test_public_discovery_must_be_valid_document_or_basic_challenge(self):
+        for kind in ('html', 'bare401', 'mime'):
+            with self.subTest(kind=kind):
+                def broken(url, auth):
+                    if auth is None and url.endswith('/opds'):
+                        if kind == 'html': return 200, {'content-type': 'application/atom+xml'}, b'<html/>'
+                        if kind == 'bare401': return 401, {}, b''
+                        return 200, {'content-type': 'text/html'}, b'<feed xmlns="http://www.w3.org/2005/Atom"/>'
+                    return self.fetch(url, auth)
+                error, _ = self.run_checks(fetch=broken)
+                self.assertIsNotNone(error)
 
     def test_systemd_credentials_preserve_quotes_escapes_and_comments(self):
         text = """; comment=ignored

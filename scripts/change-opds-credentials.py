@@ -67,7 +67,7 @@ def check_health(config, sha):
 def check_revoked(config):
     auth = 'Basic '+base64.b64encode((config['OPDS_USERNAME']+':'+config['OPDS_PASSWORD']).encode()).decode()
     for base in ['http://127.0.0.1:8787',config['PUBLIC_BASE_URL'].rstrip('/')]:
-        status,_,_ = infra.verifier.request_curl(base+'/opds',auth)
+        status,_,_ = infra.verifier.request_curl(base+'/opds/searchfloor',auth)
         require(status == 401)
 
 def restore_timer(timer):

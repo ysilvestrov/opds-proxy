@@ -59,7 +59,7 @@ it('emits signed self and image links and authorizes them without Basic', async 
 
 it('does not authorize other routes or malformed scope before Catalog calls', async () => {
   const s = setup();
-  for (const p of ['/opds', '/opds/searchfloor/completed', '/opds/searchfloor/search?q=x', '/opds/searchfloor/opensearch.xml', path + '/download.fb2.zip', '/opds/other/books/27223', path + '/', path + '/cover/extra', '/opds/searchfloor/books/%32%37%32%32%33', '/opds/searchfloor/books/027223', '/opds/searchfloor/books/27505']) {
+  for (const p of ['/opds/searchfloor', '/opds/searchfloor/completed', '/opds/searchfloor/search?q=x', path + '/download.fb2.zip', '/opds/other/books/27223', path + '/', path + '/cover/extra', '/opds/searchfloor/books/%32%37%32%32%33', '/opds/searchfloor/books/027223', '/opds/searchfloor/books/27505']) {
     expect((await s.app.request(p + (p.includes('?') ? '&' : '?') + 'sig=' + sig)).status).toBe(401);
   }
   for (const query of ['sig=bad', 'sig=' + sig + '&%73ig=' + sig]) expect((await s.app.request(path + '?' + query)).status).toBe(401);

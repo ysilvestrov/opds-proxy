@@ -49,7 +49,7 @@ it('keeps discovery local, Basic mandatory and page validation unchanged',async(
  const page=vi.fn(async()=>({books:[],nextPage:null,observedAt:new Date(0).toISOString(),stale:false}));
  const app=createApp({config,catalog:{page,book:async()=>null},log:pino({enabled:false})});
  const sig=createBookCardSigner(config.OPDS_PASSWORD).sign('searchfloor','1');
- for(const path of ['/opds','/opds/searchfloor/opensearch.xml','/opds/searchfloor/search?q=x']){
+ for(const path of ['/opds/searchfloor','/opds/searchfloor/search?q=x']){
   expect((await app.request(path)).status).toBe(401);expect((await app.request(path+(path.includes('?')?'&':'?')+'sig='+sig)).status).toBe(401);
  }
  for(const path of ['/opds','/opds/searchfloor','/opds/searchfloor/opensearch.xml'])expect((await app.request(path,{headers})).status).toBe(200);
@@ -106,4 +106,41 @@ it('accepts FBReader URLEncoder-style substitution (spaces as +) in the direct t
  expect((await app.request(internal(url))).status).toBe(401);expect(page).not.toHaveBeenCalled();
  expect((await app.request(internal(url),{headers})).status).toBe(200);
  expect(page).toHaveBeenCalledWith('за последним & порогом',1,expect.any(AbortSignal));
+});
+
+it('serves global root and OpenSearch identically without, with wrong and with valid Basic (0.8.4)',async()=>{
+ const page=vi.fn(),book=vi.fn();
+ const app=createApp({config,catalog:{page,book},log:pino({enabled:false})});
+ const wrong='Basic '+Buffer.from('reader:wrong').toString('base64');
+ for(const path of ['/opds','/opds/searchfloor/opensearch.xml']){
+  const bodies:string[]=[];
+  for(const h of [{host:'attacker.example'},{authorization:wrong,host:'attacker.example'},headers]){
+   const r=await app.request(path,{headers:h});expect(r.status,path).toBe(200);
+   expect(r.headers.get('www-authenticate')).toBeNull();expect(r.headers.get('cache-control')).toBe('private, no-store');
+   expect(r.headers.get('content-type')).toContain(path==='/opds'?'kind=navigation':'application/opensearchdescription+xml');
+   bodies.push(await r.text());
+  }
+  expect(new Set(bodies).size,path).toBe(1);
+  const head=await app.request(path,{method:'HEAD'});expect(head.status).toBe(200);expect((await head.arrayBuffer()).byteLength).toBe(0);
+ }
+ const root=parser.parse(await (await app.request('/opds')).text()).feed;
+ const direct=links(root).find(l=>l['@_rel']==='search')!;
+ expect(direct['@_type']).toBe('application/atom+xml;profile=opds-catalog;kind=acquisition');
+ const searchUrl=internal(direct['@_href'].replace('{searchTerms}','x'));
+ const denied=await app.request(searchUrl);expect(denied.status).toBe(401);expect(denied.headers.get('www-authenticate')).toContain('Basic');
+ expect(page).not.toHaveBeenCalled();expect(book).not.toHaveBeenCalled();
+});
+
+it('keeps every other OPDS path private (0.8.4 exception is exact)',async()=>{
+ const page=vi.fn(),book=vi.fn(),download=vi.fn();
+ const app=createApp({config,catalog:{page,book},download,log:pino({enabled:false})});
+ const sig=createBookCardSigner(config.OPDS_PASSWORD).sign('searchfloor','1');
+ for(const path of ['/opds/','/opds/searchfloor','/opds/searchfloor/','/opds/searchfloor/completed','/opds/searchfloor/search?q=x&page=1',
+  '/opds/other','/opds/other/opensearch.xml','/opds/searchfloor/opensearch.xml/','/opds/searchfloor/authors/x','/opds/searchfloor/series/x',
+  '/opds/searchfloor/books/1','/opds/searchfloor/books/1/cover','/opds/searchfloor/books/1/download.fb2.zip']){
+  for(const method of ['GET','HEAD']){const r=await app.request(path,{method});expect(r.status,method+' '+path).toBe(401);expect(r.headers.get('www-authenticate')).toContain('Basic');}
+ }
+ for(const path of ['/opds/searchfloor','/opds/searchfloor/completed','/opds/searchfloor/search?q=x'])expect((await app.request(path+(path.includes('?')?'&':'?')+'sig='+sig)).status).toBe(401);
+ for(const method of ['POST','PUT','DELETE'])for(const path of ['/opds','/opds/searchfloor/opensearch.xml'])expect((await app.request(path,{method})).status,method+' '+path).toBe(401);
+ expect(page).not.toHaveBeenCalled();expect(book).not.toHaveBeenCalled();expect(download).not.toHaveBeenCalled();
 });

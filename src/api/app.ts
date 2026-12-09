@@ -40,11 +40,6 @@ export function createApp(d: Deps): Hono {
     'Content-Type': 'image/png', 'X-Content-Type-Options': 'nosniff',
     'Cache-Control': 'public, max-age=86400',
   }}));
-  app.use("/opds", privateAuth(d.config.OPDS_USERNAME, d.config.OPDS_PASSWORD, authorizeCard));
-  app.use(
-    "/opds/*",
-    privateAuth(d.config.OPDS_USERNAME, d.config.OPDS_PASSWORD, authorizeCard),
-  );
   const response = (xml: string, type: string) =>
     new Response(xml, {
       headers: {
@@ -52,6 +47,8 @@ export function createApp(d: Deps): Hono {
         "Cache-Control": "private, no-store",
       },
     });
+  // Public discovery documents (AUTH-001/OPDS-001 0.8.4): FBReader's quiet catalogue
+  // reload sends no credentials. Static content only; registered before Basic auth.
   app.get("/opds", () =>
     response(
       renderRoot(d.config.PUBLIC_BASE_URL, [
@@ -59,6 +56,17 @@ export function createApp(d: Deps): Hono {
       ]),
       NAV,
     ),
+  );
+  app.get("/opds/searchfloor/opensearch.xml", () =>
+    response(
+      renderOpenSearch(d.config.PUBLIC_BASE_URL, "searchfloor"),
+      "application/opensearchdescription+xml",
+    ),
+  );
+  app.use("/opds", privateAuth(d.config.OPDS_USERNAME, d.config.OPDS_PASSWORD, authorizeCard));
+  app.use(
+    "/opds/*",
+    privateAuth(d.config.OPDS_USERNAME, d.config.OPDS_PASSWORD, authorizeCard),
   );
   app.use("/opds/:name/*", async (c, next) => {
     if (c.req.param("name") !== "searchfloor") return c.notFound();
@@ -68,12 +76,6 @@ export function createApp(d: Deps): Hono {
     c.req.param("name") === "searchfloor"
       ? response(renderSourceRoot(d.config.PUBLIC_BASE_URL, "searchfloor"), NAV)
       : c.notFound(),
-  );
-  app.get("/opds/:name/opensearch.xml", () =>
-    response(
-      renderOpenSearch(d.config.PUBLIC_BASE_URL, "searchfloor"),
-      "application/opensearchdescription+xml",
-    ),
   );
   for (const route of ["completed", "search"])
     app.get(`/opds/:name/${route}`, async (c) => {

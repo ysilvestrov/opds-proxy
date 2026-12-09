@@ -64,7 +64,7 @@ it('serves a public static PNG for GET/HEAD despite bad Basic without catalogue 
 });
 it('keeps the public exception limited to this route and methods',async()=>{
  const {app,calls}=setup();
- for(const p of ['/opds','/opds/searchfloor','/opds/searchfloor/search?q=x','/opds/searchfloor/books/1/download.fb2.zip'])expect((await app.request(p)).status).toBe(401);
+ for(const p of ['/opds/searchfloor','/opds/searchfloor/search?q=x','/opds/searchfloor/books/1/download.fb2.zip'])expect((await app.request(p)).status).toBe(401);
  for(const p of ['/opds/unknown/icon.png',path+'/',path+'/other','/opds/searchfloor/other.png']){
   expect((await app.request(p)).status).toBe(401);expect((await app.request(p,{headers:{authorization}})).status).toBe(404);
  }
