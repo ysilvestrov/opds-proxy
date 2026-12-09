@@ -6,7 +6,9 @@ restart (owner report). Access log: after restart the reader makes one
 credential-less root request, gets 401 and never retries; FBReaderJ's quiet
 catalogue info reload then clears the stored search URL. Owner approved, in
 chat on 2026-12-09, serving `/opds` and `/opds/searchfloor/opensearch.xml`
-without Basic auth. Written amendment and plan review pending.
+without Basic auth; written amendment and plan approved after b2ba3d4 on
+2026-12-09. Local implementation: 181 Node passed, 0 skips; 60 Python passed.
+Review/CI/deployment/phone gates pending.
 Evidence: docs/search-direct-link-acceptance.md.
 
 **Approved amendment 0.8.3 / READ-01 (2026-11-26):** direct Atom search link.

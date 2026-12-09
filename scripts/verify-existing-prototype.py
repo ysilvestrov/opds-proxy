@@ -161,8 +161,11 @@ def verify(config, expected_sha, *, live=False, fetch=request):
         return xml
     check(local, '/health', 'health', authenticated=False)
     for origin in (local, base):
-        for path in ('/opds', '/opds/searchfloor', '/opds/searchfloor/completed', '/opds/searchfloor/search?q=test', '/opds/searchfloor/books/1/download.fb2.zip', '/opds/searchfloor/opensearch.xml'):
+        for path in ('/opds/searchfloor', '/opds/searchfloor/completed', '/opds/searchfloor/search?q=test', '/opds/searchfloor/books/1/download.fb2.zip'):
             check(origin, path, 'basic', authenticated=False)
+        # Public discovery documents (OPDS-001/AUTH-001 0.8.4).
+        check(origin, '/opds', 'feed', authenticated=False)
+        check(origin, '/opds/searchfloor/opensearch.xml', 'opensearch', authenticated=False)
         check(origin, '/opds', 'feed')
         check(origin, '/opds/searchfloor', 'feed')
         check(origin, '/opds/searchfloor/opensearch.xml', 'opensearch')

@@ -29,12 +29,12 @@
 
 **Files:** Modify src/api/app.ts, tests/search-discovery-api.test.ts, tests/auth.test.ts (за потреби), scripts/change-opds-credentials.py, scripts/verify-existing-prototype.py, відповідні Python tests.
 
-- [ ] BASE=`git rev-parse HEAD`; `npm ci`.
-- [ ] RED API тест: `/opds` і `/opds/searchfloor/opensearch.xml` без auth, з невірним Basic і з вірним Basic → 200, однакове body; HEAD → 200 без body; Catalog.page/book не викликались. Перший `rel="search"` у анонімному root — direct template; підставлений URL без auth → 401 з `WWW-Authenticate: Basic`.
-- [ ] RED негативний тест: без auth 401 на `/opds/searchfloor`, `/opds/searchfloor/completed`, `/opds/searchfloor/search?q=x`, `/opds/other/opensearch.xml`, book card/cover/download; signed grant не відкриває feeds. Оновити наявний тест, що очікує 401 на `/opds` та `opensearch.xml`.
-- [ ] Python RED: тести operator-скриптів очікують revocation-перевірку і anonymous-401 список на `/opds/searchfloor` (не на `/opds`/`opensearch.xml`); public root/OpenSearch перевіряються як 200 feed/opensearch.
-- [ ] Реалізація: перенести `/opds` і fixed `/opds/searchfloor/opensearch.xml` handlers над `privateAuth`; не змінювати renderers. Оновити два скрипти.
-- [ ] GREEN: typecheck, `npm test`, `python3 -m unittest discover -s tests -p '*_test.py'`, `git diff --check`; записати counts. Commit `fix: serve OPDS discovery documents without Basic auth`.
+- [x] BASE=`git rev-parse HEAD`; `npm ci`.
+- [x] RED API тест: `/opds` і `/opds/searchfloor/opensearch.xml` без auth, з невірним Basic і з вірним Basic → 200, однакове body; HEAD → 200 без body; Catalog.page/book не викликались. Перший `rel="search"` у анонімному root — direct template; підставлений URL без auth → 401 з `WWW-Authenticate: Basic`.
+- [x] RED негативний тест: без auth 401 на `/opds/searchfloor`, `/opds/searchfloor/completed`, `/opds/searchfloor/search?q=x`, `/opds/other/opensearch.xml`, book card/cover/download; signed grant не відкриває feeds. Оновити наявний тест, що очікує 401 на `/opds` та `opensearch.xml`.
+- [x] Python RED: тести operator-скриптів очікують revocation-перевірку і anonymous-401 список на `/opds/searchfloor` (не на `/opds`/`opensearch.xml`); public root/OpenSearch перевіряються як 200 feed/opensearch.
+- [x] Реалізація: перенести `/opds` і fixed `/opds/searchfloor/opensearch.xml` handlers над `privateAuth`; не змінювати renderers. Оновити два скрипти.
+- [x] GREEN: typecheck, `npm test`, `python3 -m unittest discover -s tests -p '*_test.py'`, `git diff --check`; записати counts. Commit `fix: serve OPDS discovery documents without Basic auth`.
 
 ## Task 2: Review, release та phone acceptance
 
@@ -48,3 +48,13 @@
 ## Self-review
 
 OPDS-001/AUTH-001 0.8.4 → Task1 API/negative tests; operator compatibility → Task1 Python; OPS-001 labels незмінні; phone/restart → Task2. Deployer не змінюється, бо його probe автентифікований.
+
+## Task 1 execution record (2026-12-09)
+
+BASE b2ba3d4. Node v24.22.3, Linux. RED: Node — anonymous `/opds` returned 401
+in the new 0.8.4 test (negative exact-exception test already GREEN as a guard);
+Python — 4 failures + 1 error in operator-script tests (anonymous-401 list and
+revocation probe on `/opds`). `tests/runtime.test.ts` asserted the old anonymous
+`/opds` 401 and was updated to protect `/opds/searchfloor`. GREEN: typecheck
+exit0; `npm test` 34 files, 181 passed, 0 skipped; Python 60 OK; `git diff --check` exit0.
+Deployer probe unchanged (authenticated `/opds`).

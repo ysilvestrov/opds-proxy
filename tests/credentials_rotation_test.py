@@ -36,6 +36,17 @@ class RotationTests(unittest.TestCase):
         module.control = lambda *args: None
         return module, values, deploy
 
+    def test_revocation_probes_a_private_path_not_public_discovery(self):
+        m = helper()
+        calls = []
+        def curl(url, auth):
+            calls.append(url)
+            public = url.endswith('/opds') or url.endswith('/opds/searchfloor/opensearch.xml')
+            return (200 if public else 401), {}, b''
+        with patch.object(m.infra.verifier, 'request_curl', curl):
+            m.check_revoked({'OPDS_USERNAME':'old','OPDS_PASSWORD':'old-password','PUBLIC_BASE_URL':'https://opds.invalid/'})
+        self.assertEqual(calls, ['http://127.0.0.1:8787/opds/searchfloor','https://opds.invalid/opds/searchfloor'])
+
     def test_changes_only_basic_pair_preserving_other_configuration(self):
         with tempfile.TemporaryDirectory() as directory:
             m, runtime, deploy = self.setup_rotation(directory)
