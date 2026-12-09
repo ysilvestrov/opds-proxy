@@ -36,3 +36,24 @@ catalogue works in FBReader after catalogue edit.
   scenarios remain unconfirmed by log evidence. The search result card's
   `Catalogue: Searchfloor` was not separately reported; the logged search and
   downloads from it are Searchfloor requests.
+
+## Restart failure (owner report and logs, 2026-12-09)
+
+Owner reports: search appears only right after adding (editing) the catalogue
+and works until FBReader restarts; after a restart search disappears.
+**0.8.3 phone acceptance: FAILED for the post-restart scenario.**
+
+Access log (route/status only), all after release ec176a2:
+
+| UTC | Requests | Reading |
+| --- | --- | --- |
+| 12-01 21:14:59 | root 401→200, opensearch 401→200 | catalogue edit (interactive reload) |
+| 12-01 21:15:31 | search 401→200 | search works |
+| 12-07 08:47:01, 12-08 19:55:51, 12-09 20:32:27, 12-09 22:02:53 | root 401, **no retry** | credential-less quiet catalogue info reload |
+| 12-09 22:04:00 | root 401→200, source_root 401→200 | normal browsing; search not re-resolved |
+
+Matches FBReaderJ `reloadInfo(quietContext, …)`: quiet requests carry only
+in-process cached credentials; after a restart there are none, the root gets
+401 and `Search` is set to null. The direct link in an authenticated feed
+cannot help because the quiet reload never reads the feed. Follow-up: OPDS-001
+/ AUTH-001 amendment 0.8.4 (anonymous discovery documents).

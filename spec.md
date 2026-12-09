@@ -1,5 +1,14 @@
 # OPDS Proxy — OpenSpec
 
+**Proposed amendment 0.8.4 / READ-01 (2026-12-09):** anonymous discovery documents.
+0.8.3 search works after a catalogue edit but disappears after an FBReader
+restart (owner report). Access log: after restart the reader makes one
+credential-less root request, gets 401 and never retries; FBReaderJ's quiet
+catalogue info reload then clears the stored search URL. Owner approved, in
+chat on 2026-12-09, serving `/opds` and `/opds/searchfloor/opensearch.xml`
+without Basic auth. Written amendment and plan review pending.
+Evidence: docs/search-direct-link-acceptance.md.
+
 **Approved amendment 0.8.3 / READ-01 (2026-11-26):** direct Atom search link.
 Release 6b80216 (0.8.2) is installed: local/public health 2026-11-26 08:18 UTC
 report it ready=true. Sanitized access logs show FBReader never requested
@@ -397,8 +406,10 @@ template без окремого запиту description (FBReaderJ надає 
 FBReaderJ ігнорує помилки завантаження OpenSearch description і тоді зберігає
 відсутній search URL. Що Android 3.8.31 робив цей запит без credentials саме
 так — inference, не доказ. Direct template приходить разом з authenticated feed.
-Anonymous OpenSearch поки відхилено (розширило б виняток AUTH-001); його можна
-розглянути лише з новим погодженням, якщо phone acceptance 0.8.3 не пройде.
+Обґрунтування 0.8.4 (evidence, 2026-12-09): після перезапуску FBReader робить
+один запит root без credentials (401, без retry) — quiet reload, що скидає
+search URL; 0.8.3 phone acceptance після restart не пройшла. Тому global root і
+OpenSearch description стають публічними discovery-документами (AUTH-001).
 
 OpenSearch description SHALL оголошувати acquisition Atom URL із template
 `{PUBLIC_BASE_URL}/opds/searchfloor/search?q={searchTerms}&page=1` (у XML `&`
@@ -407,7 +418,10 @@ optional `{startPage?}`. Наступні сторінки SHALL відкрив�
 зі збереженням query за OPDS-002. PUBLIC_BASE_URL, зокрема optional path prefix,
 SHALL визначати всі ці URL; Host header не SHALL змінювати їх.
 
-Root/OpenSearch/search SHALL зберігати Basic auth за AUTH-001. Searchfloor
+Global root `/opds` і `/opds/searchfloor/opensearch.xml` SHALL віддаватися
+без Basic auth (виняток AUTH-001); source root, acquisition/related feeds і
+search SHALL зберігати Basic auth. Їхній вміст SHALL не залежати від наявності
+чи валідності credentials. Searchfloor
 request і completion filtering SOURCE-001 SHALL залишатися чинними: пошук
 повертає лише підтверджено завершені книги з Download. Ця зміна SHALL не
 додавати source requests для discovery, локальне переосмислення пошукового
@@ -429,13 +443,22 @@ query, обхід challenge, інше джерело чи нові правил�
   `/opds/searchfloor/search` acquisition feed без додаткового discovery I/O;
   `opensearch.xml` і далі вимагає Basic auth.
 
+#### Scenario: Quiet catalogue reload without credentials keeps search
+- **WHEN** reader після перезапуску запитує `/opds` без credentials (або з
+  невірним Basic), а потім `opensearch.xml`
+- **THEN** обидва відповідають200 з тим самим вмістом, що й з Basic: root
+  містить direct Atom template першим `rel="search"` link
+- **AND** підставлений search URL без Basic дає401 з Basic challenge; Catalog і
+  source client для root/OpenSearch не викликаються.
+
 #### Scenario: Phone search after catalogue info reload
 - **WHEN** після встановлення релізу власник оновлює інформацію каталогу у
   FBReader (редагування й збереження або повторне додавання) і шукає
 - **THEN** access log містить route `search`, а перевірена картка має
   Catalogue: Searchfloor; без такого спостереження READ-01 лишається pending
 - **AND** пошук перевіряється повторно після перезапуску FBReader, бо фонове
-  оновлення каталогу без credentials може скинути збережений search URL.
+  оновлення каталогу без credentials може скинути збережений search URL;
+  з 0.8.4 після restart access log має root200 без попереднього401.
 
 #### Scenario: Search preserves a non-ASCII query through initial and next requests
 - **WHEN** client підставляє URL-encoded query з кирилицею, пробілами або `&`
@@ -484,7 +507,8 @@ dimensions. Build/package SHALL включати asset; runtime SHALL не зв�
 до Searchfloor/WebShare для іконки й не залежати від writable cache або cwd.
 
 Тільки fixed route `GET/HEAD /opds/searchfloor/icon.png` SHALL віддавати цей
-asset без Basic auth і без signed grant. Це вузький публічний виняток AUTH-001:
+asset без Basic auth і без signed grant. Це вузький публічний виняток AUTH-001
+(поряд із discovery-документами OPDS-001 0.8.4):
 іконка не відкриває каталог, metadata книг чи Download і не виконує source I/O.
 Невірний/відсутній Basic SHALL не блокувати цей статичний ресурс. Маршрут SHALL
 не приймати remote URL, source path або arbitrary asset selector; інші source
@@ -512,8 +536,8 @@ Asset недоступність SHALL не спричиняти додатко�
 - **AND** Catalog, source client і Searchfloor proxy не викликаються.
 
 #### Scenario: Private catalogue remains protected
-- **WHEN** клієнт без Basic відкриває root, source root, search або Download
-- **THEN** AUTH-001 лишається чинним; public icon не авторизує ці запити
+- **WHEN** клієнт без Basic відкриває source root, feeds, search або Download
+- **THEN** AUTH-001 лишається чинним; public icon, root і OpenSearch не авторизують ці запити
 - **AND** unknown source icon не віддає Searchfloor asset.
 
 #### Scenario: Installed release works without the source and cache
@@ -898,12 +922,17 @@ Query SHALL бути trimmed, максимум 200 Unicode code points; page —
 
 ### Requirement: AUTH-001 — Private access on every acquisition path
 
-Root/feed/search/OpenSearch/download SHALL вимагати окрему HTTP Basic auth
+Source root/feed/search/download SHALL вимагати окрему HTTP Basic auth
 поверх HTTPS. Full-entry/cover SHALL приймати валідний Basic або scoped signed
 book-card grant за AUTH-003. Якщо обидва механізми невалідні/відсутні,
 response SHALL давати401 і Basic challenge без source/cache-resource access.
-Єдиний catalogue-icon виняток — fixed GET/HEAD route за OPDS-008; він віддає
-тільки bundled PNG, не авторизує інші paths і не витрачає upstream traffic.
+Публічні винятки — лише fixed GET/HEAD routes: catalogue icon за OPDS-008,
+global root `/opds` і `/opds/searchfloor/opensearch.xml` за OPDS-001 (0.8.4,
+погоджено власником 2026-12-09: FBReader quiet catalogue reload не надсилає
+credentials). Вони містять лише статичні навігацію, іконку й search template,
+не містять book metadata, не викликають Catalog/cache/source, не авторизують
+інші paths і не змінюються від невірного Basic. Інші source names і шляхи
+SHALL лишатися під Basic.
 Config без пароля або username MUST завершувати startup з помилкою.
 Порівняння credentials SHALL бути constant-time за fixed-length digests.
 Пароль MUST NOT потрапляти в URL, logs, fixtures, spec, artifact або кеш.
