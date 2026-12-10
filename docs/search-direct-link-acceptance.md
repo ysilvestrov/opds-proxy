@@ -58,3 +58,21 @@ in-process cached credentials; after a restart there are none, the root gets
 401 and `Search` is set to null. The direct link in an authenticated feed
 cannot help because the quiet reload never reads the feed. Follow-up: OPDS-001
 / AUTH-001 amendment 0.8.4 (anonymous discovery documents).
+
+## 0.8.4 acceptance (2026-12-09)
+
+- PR16 merged as `3632788a2b346b947d18ced095ff3c7b90e60ddc`; main CI (test,
+  typecheck, build, package) success; timer installed it, local/public health
+  ready=true at 22:47:38 UTC.
+- Public HTTPS without credentials: `/opds` 200, `opensearch.xml` 200 (root has
+  the direct template first); `/opds/`, `/opds/searchfloor`, search, download 401.
+- Access log 22:47:42–22:48:46 UTC (route/status only): authenticated deployer
+  readiness probes `root 200` every 2 s; reader `search` 401→200 at 22:47:58,
+  22:48:04, 22:48:36, 22:48:40, with entries and downloads from results. Off-
+  cadence `root 200` at 22:48:29 and 22:48:33 precede the 22:48:36 search; no
+  `root 401` appears anywhere in the window. Since root is public, a restart's
+  quiet reload is no longer distinguishable by status; the probes interleave.
+- **Owner reports: after a FBReader restart search is present (PASS).**
+
+Not separately proven: which of the four `search` requests was a next page
+(the log omits queries by design), and the owner's restart time.

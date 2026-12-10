@@ -9,8 +9,10 @@ reload clears the stored search URL. Owner approved, in
 chat on 2026-12-09, serving `/opds` and `/opds/searchfloor/opensearch.xml`
 without Basic auth; written amendment and plan approved after b2ba3d4 on
 2026-12-09. Local implementation: 181 Node passed, 0 skips; 61 Python passed;
-independent review found no route bypass, its findings fixed.
-CI/deployment/phone gates pending.
+independent review found no route bypass, its findings fixed. PR16 merged as
+3632788, main CI/package green, installed 2026-12-09 22:47 UTC, health ready.
+Owner phone acceptance PASS: search present after FBReader restart; access log
+shows repeated `search` 200 and no root 401.
 Evidence: docs/search-direct-link-acceptance.md.
 
 **Approved amendment 0.8.3 / READ-01 (2026-11-26):** direct Atom search link.
